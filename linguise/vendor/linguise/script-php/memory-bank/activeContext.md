@@ -1,7 +1,7 @@
 # Script-PHP — Active Context
 
 ## Last Updated
-2026-11-06
+2026-11-20
 
 ## What Was Done
 - Fixed MySQL connection handling for WordPress `DB_HOST` Unix-socket values such as `localhost:/run/mysqld/mysqld.sock`; numeric ports are normalized to integers and legacy `dbport` config is supported
@@ -18,14 +18,15 @@
 - Added `compress_response` config option (root `Configuration.php` + `src/Configuration.php` default `true`)
 - Fixed `CurlHandleStub` to separate request headers from response headers and emit a simulated HTTP status line
 - Fixed **Host header SSRF** (2026-11-05 report) in `src/Request.php`: the constructor no longer uses `$_SERVER['HTTP_HOST']` as-is. `resolveHostname()` keeps the requested host only when it matches a known authority of the installation (`LINGUISE_SITE_URL` constant / `site_url` config, WP `home_url()`/`site_url()`, Joomla `JConfig::$live_site` or `Joomla\CMS\Factory::getConfig()`/`JFactory::getConfig()` (never `Uri::root()`/`JUri::root()`, both are built from `HTTP_HOST`), PrestaShop `PS_SHOP_DOMAIN_SSL`/`PS_SHOP_DOMAIN`, OpenCart/Zen Cart `HTTP_SERVER`/`HTTPS_SERVER`, Laravel `app.url`, then `SERVER_NAME`/`SERVER_ADDR`); otherwise the site's own host is used and `isHostTrusted()` returns `false`. `normalizeAuthority()` rejects paths/userinfo/whitespace/control chars and normalises default ports; `isInternalHostname()` identifies loopback/private/link-local/CGNAT targets. New `site_url` option (root `Configuration.php` + `src/Configuration.php`, default `null` = auto-detect) lets non-WordPress/Joomla installs pin the site host explicitly. 38 new tests in `RequestTest` (98 total) plus `ConfigurationTest` cases.
-
+- **2026-11-20**: Fixed self-update data loss (Plan Mode — `src/Updater.php`). `update()` used to keep only `Configuration.php` and the token data folder, silently deleting `ui-config.php`, `.databases/` (which holds `linguise_password` and `linguise_options`), `ConfigurationLocal.php`, `debug.php`, `errors.php` and `certificates/*` — forcing a fresh OOBE and, when the root SQLite db was gone, throwing `Exception: Unable to open database file` on the next translated page. Now `restorePreservedPaths()` moves those back from the `_update_*` backup (`getPreservedPaths()` map; `certificates/cacert.pem` only when the release ships none), and the backup folder is kept on disk if any restore fails. `UpdaterTest` gained 2 cases (21 total).
 ## Current State
-Root suite: 677 tests, 4 pre-existing failures/errors unrelated to this change (3 `ResponseTest` cases, 1 `SqliteTest` file-lock error) and 1 skipped (mbstring). All platform tests pass (41). No public API signatures changed. Compressed origin responses are decoded for translation and re-compressed with the same `Content-Encoding` before being sent to the browser (configurable via `compress_response`, currently `false` by default). Curl requests can optionally be pinned to IPv4 via `force_ipv4` (default `false` = current behaviour). Origin timeouts default to 5s connect / 15s total; translation-server timeouts default to 20s connect / 300s total and are configurable.
+Root suite: 679 tests, 4 pre-existing failures/errors unrelated to this change (3 `ResponseTest` cases, 1 `SqliteTest` file-lock error) and 1 skipped (mbstring). All platform tests pass (41). No public API signatures changed. Compressed origin responses are decoded for translation and re-compressed with the same `Content-Encoding` before being sent to the browser (configurable via `compress_response`, currently `false` by default). Curl requests can optionally be pinned to IPv4 via `force_ipv4` (default `false` = current behaviour). Origin timeouts default to 5s connect / 15s total; translation-server timeouts default to 20s connect / 300s total and are configurable.
 
 ## Key Things to Know
 - The WordPress and Joomla plugins call `Processor::run()` directly — it is a shared public API
 - The origin host comes from `Request::getHostname()`, never from `$_SERVER['HTTP_HOST']` directly — the Host header is client-controlled and was an SSRF vector; use `Request::isHostTrusted()` to detect a mismatching host
 - `ui-config.php` is generated — never edit manually
+- `Updater::update()` replaces the whole base folder with the release zip, so anything the zip does not contain must be listed in `getPreservedPaths()` or it is lost on update; a failed restore keeps the `_update_*` backup on disk instead of deleting it
 - There is no database migration system — schema DDL is embedded in `src/Databases/*.php`
 - Any change to public method signatures in `Processor`, `CurlRequest`, or `Translation` requires Plan Mode
 - Origin request timeouts use `origin_connect_timeout` and `origin_timeout`; non-positive values fall back to 5s and 15s

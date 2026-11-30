@@ -101,6 +101,8 @@ Handles admin dashboard POST actions: `updateConfig()`, `remoteUpdate()` (fetche
 
 Self-update logic: fetches `php_script_update.json` from the Linguise CDN, compares versions, downloads and extracts the zip, runs `AfterUpdate::afterUpdateRun()`.
 
+Because the release zip only contains repository files, `update()` moves the base folder to a `_update_*` backup, unpacks the release in place, then moves back `Configuration.php`, the token-scoped data folder and the installation-only files listed in `getPreservedPaths()` (`ui-config.php`, `ConfigurationLocal.php`, `.databases/`, `debug.php`, `errors.php`, `certificates/etag.txt`, `certificates/time.txt`, and `certificates/cacert.pem` when the release does not ship one). If a preserved path cannot be restored the backup folder is kept on disk for manual recovery — it is only deleted on a fully clean update.
+
 ### src/Helper.php
 
 Static utility class: IP detection, data-dir creation, URL building, language metadata, CSRF token helpers, constant definitions.

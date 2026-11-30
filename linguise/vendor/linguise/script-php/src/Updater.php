@@ -128,11 +128,18 @@ class Updater
             return $this->dieOrReturn('Update failed');
         }
 
+        $preserved_restored = $this->restorePreservedPaths($backup_folder, $base_folder);
+
         if (class_exists('Linguise\Core\AfterUpdate') && method_exists('Linguise\Core\AfterUpdate', 'afterUpdateRun')) {
             AfterUpdate::afterUpdateRun($base_folder); // @codeCoverageIgnore
         }
 
-        $this->rmdir($backup_folder);
+        if ($preserved_restored) {
+            $this->rmdir($backup_folder);
+        } else {
+            // Keep the backup so the missing files can still be recovered manually
+            $this->log('Failed restoring preserved files, backup kept at ' . $backup_folder);
+        }
 
         $this->log('Update done');
         return $this->dieOrReturn('Update succeed');
@@ -214,6 +221,83 @@ class Updater
     protected function getExtractedBaseFolder($backupFolder, $dataFolderName)
     {
         return $backupFolder . DIRECTORY_SEPARATOR . $dataFolderName . DIRECTORY_SEPARATOR . 'tmp' . DIRECTORY_SEPARATOR . 'update' . DIRECTORY_SEPARATOR . 'linguise';
+    }
+
+    /**
+     * Files holding installation specific state that are not part of the release zip.
+     * The value tells whether the existing copy always wins (true) or is only
+     * restored when the release does not provide the path itself (false).
+     *
+     * @return array<string, bool>
+     */
+    protected function getPreservedPaths()
+    {
+        return array(
+            'ui-config.php' => true,
+            'ConfigurationLocal.php' => true,
+            '.databases' => true,
+            'debug.php' => true,
+            'errors.php' => true,
+            'certificates/etag.txt' => true,
+            'certificates/time.txt' => true,
+            'certificates/cacert.pem' => false,
+        );
+    }
+
+    /**
+     * Move back the installation specific files that are not part of the release
+     *
+     * @return bool True when every preserved path has been restored
+     */
+    protected function restorePreservedPaths($backupFolder, $baseFolder)
+    {
+        $restored = true;
+
+        foreach ($this->getPreservedPaths() as $relative_path => $overwrite) {
+            $relative_path = str_replace('/', DIRECTORY_SEPARATOR, $relative_path);
+            $source = $backupFolder . DIRECTORY_SEPARATOR . $relative_path;
+            if (!file_exists($source)) {
+                continue;
+            }
+
+            $destination = $baseFolder . DIRECTORY_SEPARATOR . $relative_path;
+            if (!$overwrite && file_exists($destination)) {
+                continue;
+            }
+
+            $destination_parent = dirname($destination);
+            if (!file_exists($destination_parent) && !mkdir($destination_parent, 0777, true)) {
+                $this->log('Failed restoring ' . $relative_path);
+                $restored = false;
+                continue;
+            }
+
+            $this->removePath($destination);
+            if (!rename($source, $destination)) {
+                $this->log('Failed restoring ' . $relative_path);
+                $restored = false;
+            }
+        }
+
+        return $restored;
+    }
+
+    /**
+     * Remove a file or a directory
+     *
+     * @return bool
+     */
+    protected function removePath($path)
+    {
+        if (!file_exists($path)) {
+            return true; // @codeCoverageIgnore
+        }
+
+        if (is_dir($path)) {
+            return $this->rmdir($path);
+        }
+
+        return unlink($path);
     }
 
     protected function createZipArchive()
