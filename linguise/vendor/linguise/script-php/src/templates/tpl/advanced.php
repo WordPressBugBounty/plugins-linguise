@@ -26,6 +26,15 @@ $translation_strings = [
             'help' => __('Comma-separated list of query parameters to always keep in the cache key even when ignore is enabled (e.g. `s` for WordPress search)', 'linguise'),
             'placeholder' => __('e.g. s,query,search', 'linguise'),
         ],
+        'skip_content_hash' => [
+            'title' => __('Skip content hash check in cache', 'linguise'),
+            'help' => __('Serve cached pages directly when the URL matches without fetching the origin page to check for content changes (faster, but origin edits require clearing the cache)', 'linguise'),
+        ],
+        'skip_content_hash_exclusions' => [
+            'title' => __('URLs that still check content hash', 'linguise'),
+            'help' => __('One URL or path per line (or comma-separated) that should still fetch from origin and verify content changes even when skip content hash is enabled. Use / for homepage or /blog/* for prefixes.', 'linguise'),
+            'placeholder' => __("/\n/cart\n/blog/*", 'linguise'),
+        ],
     ],
 
     'translation_extra' => __('Translation Settings', 'linguise'),
@@ -145,6 +154,27 @@ if (file_exists($errors_file)) {
                         </span>
                     </label>
                     <input id="opt-cache-params-always-included" type="text" class="linguise-input rounder mt-1" name="linguise_options[cache_params_always_included]" value="<?php echo esc_attr($options['cache_params_always_included'] ?? ''); ?>" placeholder="<?php echo esc_attr($translation_strings['cache']['always_included_params']['placeholder']); ?>" style="width: 20rem;" data-linguise-text="cache_params_always_included" />
+                </div>
+                <div class="flex flex-col mt-4">
+                    <label class="linguise-slider-checkbox">
+                        <input type="checkbox" class="slider-input" name="linguise_options[cache_skip_content_hash]" value="1" <?php echo isset($options['cache_skip_content_hash']) ? (AdminHelper::checked($options['cache_skip_content_hash'], 1)) : (''); ?> />
+                        <span class="slider"></span>
+                        <span class="slider-label font-semibold">
+                            <?php echo esc_html($translation_strings['cache']['skip_content_hash']['title']); ?>
+                            <span class="material-icons help-tooltip" data-tippy="<?php echo esc_attr($translation_strings['cache']['skip_content_hash']['help']); ?>">
+                                help_outline
+                            </span>
+                        </span>
+                    </label>
+                </div>
+                <div data-id="cache-skip-content-hash-wrapper" class="flex flex-col mt-2">
+                    <label for="opt-cache-skip-content-hash-exclusions" class="m-0 text-base text-neutral">
+                        <?php echo esc_html($translation_strings['cache']['skip_content_hash_exclusions']['title']); ?>
+                        <span class="material-icons help-tooltip" data-tippy="<?php echo esc_attr($translation_strings['cache']['skip_content_hash_exclusions']['help']); ?>">
+                            help_outline
+                        </span>
+                    </label>
+                    <textarea id="opt-cache-skip-content-hash-exclusions" name="linguise_options[cache_skip_content_hash_exclusions]" placeholder="<?php echo esc_attr($translation_strings['cache']['skip_content_hash_exclusions']['placeholder']); ?>" class="linguise-input min-h-text rounder mt-1" style="width: 24rem;" rows="3" data-linguise-text="cache_skip_content_hash_exclusions"><?php echo esc_html($options['cache_skip_content_hash_exclusions'] ?? ''); ?></textarea>
                 </div>
             </div>
         </div>

@@ -26,6 +26,10 @@ class Configuration {
     private $cache_ignore_parameters = false;
     /** Comma-separated list of query params to always include in cache key - even when ignore is enabled */
     private $cache_params_always_included = '';
+    /** Skip content hash check when serving cache so matching URLs bypass origin cURL requests */
+    private $cache_skip_content_hash = false;
+    /** Newline- or comma-separated list of URLs/paths that must still verify origin content hash */
+    private $cache_skip_content_hash_exclusions = '';
     /** Enable search translations */
     private $search_translations = true;
 

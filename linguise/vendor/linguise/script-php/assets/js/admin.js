@@ -698,6 +698,16 @@ jQuery(document).ready(($) => {
     });
     $('[name="linguise_options[cache_ignore_parameters]"]').trigger('change');
 
+    // Cache skip content hash checkbox, on input value change
+    $('[name="linguise_options[cache_skip_content_hash]"]').on('change', (ev) => {
+        if (ev.currentTarget.checked) {
+            $('[data-id="cache-skip-content-hash-wrapper"]').show();
+        } else {
+            $('[data-id="cache-skip-content-hash-wrapper"]').hide();
+        }
+    });
+    $('[name="linguise_options[cache_skip_content_hash]"]').trigger('change');
+
     // Clear cache
     $('[data-linguise-action="clear-cache"]').on('click', (ev) => {
         ev.preventDefault();

@@ -4,7 +4,7 @@
  * Plugin Name: Linguise
  * Plugin URI: https://www.linguise.com/
  * Description: Linguise translation plugin
- * Version:2.2.83
+ * Version:2.2.84
  * Text Domain: linguise
  * Domain Path: /languages
  * Author: Linguise

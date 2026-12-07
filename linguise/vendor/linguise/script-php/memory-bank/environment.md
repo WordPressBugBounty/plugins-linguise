@@ -32,6 +32,8 @@ This is the only file site owners should edit. It declares a class `\Linguise\Sc
 | `$cache_enabled` | `bool` | `true` | Whether to cache translated responses |
 | `$cache_max_size` | `int` | `500` | Max cache folder size in MB before eviction |
 | `$cache_time_check` | `int` | `3600` | Cache entry TTL in seconds |
+| `$cache_skip_content_hash` | `bool` | `false` | Skip content hash verification so GET cache hits bypass `CurlRequest::makeRequest()` |
+| `$cache_skip_content_hash_exclusions` | `string` | `''` | Newline- or comma-separated list of URLs/paths (e.g. `/`, `/blog/*`) that still fetch from origin and verify content hash |
 | `$debug` | `int` | `0` | Debug verbosity (0 = off, 1–5 = increasing detail) |
 | `$debug_ip` | `string` | `''` | Restrict debug logging to this IP (empty = all IPs) |
 | `$compress_response` | `bool` | `false` | Re-compress translated responses with the origin's `Content-Encoding` (gzip/deflate/br/zstd) before sending |

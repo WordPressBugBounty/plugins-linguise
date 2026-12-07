@@ -51,7 +51,7 @@ Single public HTTP entry point. Defines the `LINGUISE_SCRIPT_TRANSLATION` access
 
 ### src/Processor.php
 
-Orchestrator for all translation requests. Sequences: open output buffer → `CurlRequest::makeRequest()` → check 304 → optionally serve cache → call `Translation::translate()` → queue cache write via `Defer` → `Response::end()`. Also handles `update()`, `editor()`, and `clearCache()` sub-actions. **This is the entry point called by the WP and Joomla plugins.**
+Orchestrator for all translation requests. Sequences: open output buffer → optionally short-circuit via `Cache::serve()` before origin proxy when `Cache::shouldSkipContentHash()` is true (GET, non-editor, non-AI, and URL not in `cache_skip_content_hash_exclusions`) → `CurlRequest::makeRequest()` → check 304 → optionally serve cache (or compute origin content hash via `Cache::computeContentHash()` after a fast-cache miss) → call `Translation::translate()` → queue cache write via `Defer` → `Response::end()`. Also handles `update()`, `editor()`, and `clearCache()` sub-actions. **This is the entry point called by the WP and Joomla plugins.**
 
 ### src/CurlRequest.php
 
@@ -83,7 +83,7 @@ Singleton that accumulates page content, HTTP status code, headers, redirect URL
 
 ### src/Cache.php
 
-File-based translation cache. Files are stored as `{data_dir}/cache/{lang}_{md5(content+url)}.php`, prefixed with `<?php die();` to block direct web access. `serve()` short-circuits the full pipeline on a cache hit. `save()` is queued via `Defer` to run after the response is sent. Evicts oldest files when the folder exceeds `cache_max_size` MB.
+File-based translation cache. Files are stored as `{data_dir}/cache/{lang}_{md5($url)}.php`, prefixed with a 48-byte header (`<?php die(); ?>{32-char content_md5}\n`) to block direct web access and detect origin content changes without leaving orphaned files. `serve()` short-circuits the full pipeline on a cache hit (unless browser `Cache-Control: no-cache`/`no-store`/`max-age=0` or `Pragma: no-cache` headers are present, in which case it returns `false` after populating `_hash`/`_language`/`_content_hash` so `save()` still refreshes the cache) and `load()` verifies the header and `hash_equals()` before updating `mtime` via `touch()` (when `shouldSkipContentHash()` is true — i.e., `cache_skip_content_hash` is enabled and the URL does not match `cache_skip_content_hash_exclusions` — `serve()`/`load()` skip the `hash_equals()` check and require no origin response content so `Processor::run()` can skip `CurlRequest::makeRequest()` on URL-hash hits, while `computeContentHash()` populates `_content_hash` after a miss). `save()` is queued via `Defer` to run after the response is sent (calling `clear(true, 30)` before writing/overwriting). `clear()` sorts files newest-first by `mtime` for LRU eviction, deleting the oldest entries once total size exceeds `cache_max_size` MB.
 
 ### src/Database.php
 

@@ -48,17 +48,35 @@ class Processor {
         }
 
         // AI Translation Stuff
+        $is_ai_translation = false;
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['live_editor_ai_translation']) ) {
             $_SERVER['REQUEST_METHOD'] = 'GET';
+            $is_ai_translation = true;
             Translation::getInstance()->enableAiTranslation($_POST['live_editor_ai_translation']);
         }
 
         Database::getInstance()->ensureConnection();
         Debug::log('$_SERVER: ' . print_r(array_merge($_SERVER, ['PHP_AUTH_PW' => '', 'HTTP_AUTHORIZATION' =>  '', 'HTTP_COOKIE' => '']), true), 4);
 
-        Hook::trigger('onBeforeMakeRequest');
+        $editor_enabled = !empty($_COOKIE['linguiseEditorToken']) && !empty($_COOKIE['linguiseEditorStatus']);
+        $cache_enabled = Configuration::getInstance()->get('cache_enabled');
+        $cache = Cache::getInstance();
+        $skip_content_hash = method_exists($cache, 'shouldSkipContentHash')
+            ? $cache->shouldSkipContentHash()
+            : (bool)Configuration::getInstance()->get('cache_skip_content_hash');
+        $is_get_request = !isset($_SERVER['REQUEST_METHOD']) || strtoupper($_SERVER['REQUEST_METHOD']) === 'GET';
+        $can_use_cache = !$editor_enabled && $cache_enabled && (!$skip_content_hash || ($is_get_request && !$is_ai_translation));
 
         ob_start();
+
+        if ($can_use_cache && $skip_content_hash) {
+            if (Cache::getInstance()->serve()) {
+                return;
+            }
+        }
+
+        Hook::trigger('onBeforeMakeRequest');
+
         $request = new CurlRequest();
         $request->makeRequest();
 
@@ -70,20 +88,25 @@ class Processor {
         }
 
         // We want to translate the page
-        $editor_enabled = !empty($_COOKIE['linguiseEditorToken']) && !empty($_COOKIE['linguiseEditorStatus']);
-        $cache_enabled = Configuration::getInstance()->get('cache_enabled');
-
         if ($editor_enabled) {
             Translation::getInstance()->enableEditor($_COOKIE['linguiseEditorToken']);
             Response::getInstance()->addHeader('Cache-Control', 'no-store');
-        } else if ($cache_enabled) {
-            // Serve cache if it exists
-            Cache::getInstance()->serve();
+        } else if ($can_use_cache) {
+            if ($skip_content_hash) {
+                if (method_exists(Cache::getInstance(), 'computeContentHash')) {
+                    Cache::getInstance()->computeContentHash();
+                }
+            } else {
+                // Serve cache if it exists
+                if (Cache::getInstance()->serve()) {
+                    return;
+                }
+            }
         }
 
         Translation::getInstance()->translate();
 
-        if (!$editor_enabled && $cache_enabled) {
+        if ($can_use_cache) {
             Defer::getInstance()->defer(function () {
                 Cache::getInstance()->save();
             });

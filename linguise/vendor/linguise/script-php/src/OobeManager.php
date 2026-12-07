@@ -101,6 +101,8 @@ class OobeManager
             'token' => $token,
             'cache_enabled' => Configuration::getInstance()->get('cache_enabled'),
             'cache_max_size' => Configuration::getInstance()->get('cache_max_size'),
+            'cache_skip_content_hash' => Configuration::getInstance()->get('cache_skip_content_hash'),
+            'cache_skip_content_hash_exclusions' => Configuration::getInstance()->get('cache_skip_content_hash_exclusions'),
             'search_translations' => Configuration::getInstance()->get('search_translations'),
             'debug' => Configuration::getInstance()->get('debug'),
             'dynamic_translations' => [
@@ -743,11 +745,15 @@ class OobeManager
             // Merge existing options
             $ignore_params = isset($existing_options['cache_ignore_parameters']) ? $existing_options['cache_ignore_parameters'] : false;
             $always_included = isset($existing_options['cache_params_always_included']) ? $existing_options['cache_params_always_included'] : '';
+            $skip_content_hash = isset($existing_options['cache_skip_content_hash']) ? $existing_options['cache_skip_content_hash'] : Configuration::getInstance()->get('cache_skip_content_hash');
+            $skip_content_hash_exclusions = isset($existing_options['cache_skip_content_hash_exclusions']) ? $existing_options['cache_skip_content_hash_exclusions'] : Configuration::getInstance()->get('cache_skip_content_hash_exclusions');
             Configuration::getInstance()->set('token', $existing_options['token']);
             Configuration::getInstance()->set('cache_enabled', $existing_options['cache_enabled']);
             Configuration::getInstance()->set('cache_max_size', $existing_options['cache_max_size']);
             Configuration::getInstance()->set('cache_ignore_parameters', $ignore_params);
             Configuration::getInstance()->set('cache_params_always_included', $always_included);
+            Configuration::getInstance()->set('cache_skip_content_hash', $skip_content_hash);
+            Configuration::getInstance()->set('cache_skip_content_hash_exclusions', $skip_content_hash_exclusions);
             Configuration::getInstance()->set('search_translations', $existing_options['search_translations']);
             Configuration::getInstance()->set('debug', $existing_options['debug']);
 
