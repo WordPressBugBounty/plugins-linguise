@@ -260,8 +260,8 @@ class FragmentBase
             }
         }
 
-        // Use strip_tags method
-        if (strip_tags($value) !== $value) {
+        // Use wp_strip_all_tags method
+        if (wp_strip_all_tags($value) !== $value) {
             return 'html-main';
         }
 

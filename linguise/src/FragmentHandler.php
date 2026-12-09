@@ -173,6 +173,33 @@ class FragmentHandler extends FragmentBase
     }
 
     /**
+     * Rename every div pair in a fragment value to linguise-div, so that the
+     * wrapper's closing </div> can be matched unambiguously when reading back.
+     *
+     * @param string $value The fragment value
+     *
+     * @return string The neutralized value
+     */
+    private static function neutralizeDivTags($value)
+    {
+        $result = preg_replace('/<(\/?)div\b/i', '<$1linguise-div', $value);
+        return $result === null ? $value : $result;
+    }
+
+    /**
+     * Restore the linguise-div tags neutralized by neutralizeDivTags()
+     *
+     * @param string $value The fragment value
+     *
+     * @return string The restored value
+     */
+    private static function restoreDivTags($value)
+    {
+        $result = preg_replace('/<(\/?)linguise-div\b/i', '<$1div', $value);
+        return $result === null ? $value : $result;
+    }
+
+    /**
      * Convert the array fragments created previously into a HTML
      * data that will be injected into the page.
      *
@@ -191,9 +218,9 @@ class FragmentHandler extends FragmentBase
                 $tag = 'a';
             }
             $frag_value = $fragment['value'];
-            if ($fragment['format'] === 'html') {
-                // check if html has div, if yes change it to divlinguise
-                $frag_value = preg_replace('/<div(.*?)>(.*?)<\/div>$/si', '<linguise-div$1>$2</linguise-div>', $frag_value, 1);
+            if ($fragment['format'] === 'html' || $fragment['format'] === 'text') {
+                // Neutralize every div pair so the wrapper's closing </div> stays unambiguous
+                $frag_value = self::neutralizeDivTags($frag_value);
             }
             if ($fragment['format'] === 'html-main') {
                 $tag = 'linguise-main';
@@ -261,9 +288,9 @@ class FragmentHandler extends FragmentBase
                 $fragment_value = $match[8];
             }
 
-            if ($fragment_format === 'html') {
-                // parse back the linguise-dev
-                $fragment_value = preg_replace('/<linguise-div(.*?)>(.*?)<\/linguise-div>$/si', '<div$1>$2</div>', $fragment_value, 1);
+            if ($fragment_format === 'html' || $fragment_format === 'text') {
+                // parse back the linguise-div
+                $fragment_value = self::restoreDivTags($fragment_value);
             } elseif ($fragment_format === 'html-main') {
                 // parse back the linguise-main
                 $fragment_value = preg_replace('/<linguise-main>(.*?)<\/linguise-main>$/si', '$1', $fragment_value, 1);

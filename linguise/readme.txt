@@ -1,9 +1,9 @@
 === Linguise - AI Automatic Multilingual Translation ===
 Contributors: Linguise
 Tags: translate, AI translation, multilingual, automatic translation, WooCommerce translation
-Requires at least: 4.0
-Tested up to: 7.0
-Stable tag: 2.2.84
+Requires at least: 4.9.0
+Tested up to: 7.2
+Stable tag: 2.2.85
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -107,6 +107,9 @@ Linguise plugin uses an API connection to execute and store the translation and 
 
 
 == Changelog ==
+= 2.2.85 =
+- Feature: Support WP 7.2
+
 = 2.2.84 =
 - Fix: Cache cleanup not working as intended
 

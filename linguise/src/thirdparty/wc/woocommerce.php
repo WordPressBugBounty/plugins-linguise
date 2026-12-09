@@ -800,7 +800,7 @@ class WooCommerceIntegration extends LinguiseBaseIntegrations
     public function hookAddCartFragments()
     {
         $script = 'try {
-            jQuery(document).ready(function($) {
+            jQuery(function($) {
 
                 if (typeof wc_cart_fragments_params === "undefined") {
                     return false;

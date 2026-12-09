@@ -51,7 +51,7 @@ function linguiseDelayHideNotification(elm) {
     }
 }
 
-jQuery(document).ready(($) => {
+jQuery(($) => {
     const globalState = {
         isSaving: false,
         isNoAPIKey: true,
@@ -786,7 +786,7 @@ jQuery(document).ready(($) => {
     registerIframe();
 });
 
-jQuery(document).ready(($) => {
+jQuery(($) => {
     // Separete load for hide notification
     linguiseDelayHideNotification();
 

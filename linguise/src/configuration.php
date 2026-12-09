@@ -44,7 +44,8 @@ class LinguiseConfiguration
     public function adminHead()
     {
         echo '<style>
-    #toplevel_page_linguise .dashicons-before img {
+    #toplevel_page_linguise .dashicons-before img,
+    #toplevel_page_linguise .wp-menu-image img {
             width: 25px;
             padding-top: 7px;
         }
@@ -551,4 +552,5 @@ class LinguiseConfiguration
     }
 }
 
-new LinguiseConfiguration($languages_names);
+$linguise_language_names = \Linguise\WordPress\Helper::getLanguagesInfos();
+new LinguiseConfiguration($linguise_language_names);

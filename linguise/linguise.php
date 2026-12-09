@@ -4,7 +4,7 @@
  * Plugin Name: Linguise
  * Plugin URI: https://www.linguise.com/
  * Description: Linguise translation plugin
- * Version:2.2.84
+ * Version:2.2.85
  * Text Domain: linguise
  * Domain Path: /languages
  * Author: Linguise
@@ -27,9 +27,9 @@ include_once plugin_dir_path(__FILE__) . 'src' . DIRECTORY_SEPARATOR . 'APIHelpe
 include_once plugin_dir_path(__FILE__) . 'src' . DIRECTORY_SEPARATOR . 'constants.php';
 
 // Check plugin requirements
-$curlInstalled = function_exists('curl_version');
-$phpVersionOk = version_compare(PHP_VERSION, '7.0', '>=');
-if (!$curlInstalled || !$phpVersionOk) {
+$linguise_curl_installed = function_exists('curl_version');
+$linguise_php_ok = version_compare(PHP_VERSION, '7.0', '>=');
+if (!$linguise_curl_installed || !$linguise_php_ok) {
     add_action('admin_init', function () {
         if (current_user_can('activate_plugins') && is_plugin_active(plugin_basename(__FILE__))) {
             deactivate_plugins(__FILE__);
@@ -37,12 +37,12 @@ if (!$curlInstalled || !$phpVersionOk) {
             unset($_GET['activate']);
         }
     });
-    add_action('admin_notices', function () use ($curlInstalled, $phpVersionOk) {
+    add_action('admin_notices', function () use ($linguise_curl_installed, $linguise_php_ok) {
         echo '<div class="error">';
-        if (!$curlInstalled) {
+        if (!$linguise_curl_installed) {
             echo '<p><strong>Curl php extension is required</strong> to install Linguise, please make sure to install it before installing Linguise again.</p>';
         }
-        if (!$phpVersionOk) {
+        if (!$linguise_php_ok) {
             echo '<p><strong>PHP 7.0 is the minimal version required</strong> to install Linguise, please make sure to update your PHP version before installing Linguise.</p>';
         }
         echo '</div>';
@@ -342,9 +342,6 @@ if (wp_doing_ajax()) {
     }
 }
 
-// fixme: should not be a global script variable
-$languages_names = \Linguise\WordPress\Helper::getLanguagesInfos();
-
 // Load all the frontend stuff
 include_once(__DIR__ . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR . 'install.php');
 include_once(__DIR__ . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR . 'switcher.php');
@@ -582,6 +579,7 @@ function linguiseFirstHook()
 
     add_filter('ecwid_lang', $language);
 
+    // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- custom handling for WP rocket
     if (!defined('WP_ROCKET_WHITE_LABEL_FOOTPRINT')) {
         define('WP_ROCKET_WHITE_LABEL_FOOTPRINT', true);
     }

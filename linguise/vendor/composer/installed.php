@@ -3,7 +3,7 @@
         'name' => 'linguise/wordpress-plugin',
         'pretty_version' => 'dev-master',
         'version' => 'dev-master',
-        'reference' => '253a053d061faa26a574329262bc2e43c7069028',
+        'reference' => '05aba12c611e217a0d2849a23a149d1a6b14fdc4',
         'type' => 'library',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -31,7 +31,7 @@
         'linguise/wordpress-plugin' => array(
             'pretty_version' => 'dev-master',
             'version' => 'dev-master',
-            'reference' => '253a053d061faa26a574329262bc2e43c7069028',
+            'reference' => '05aba12c611e217a0d2849a23a149d1a6b14fdc4',
             'type' => 'library',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
