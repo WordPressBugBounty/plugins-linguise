@@ -168,6 +168,30 @@ class CurlRequest
                 continue;
             }
 
+            if ($header_name === 'HTTP_ACCEPT') {
+                // Markdown can't be translated; strip text/markdown media ranges
+                // while preserving other acceptable types and quality weights.
+                if (!preg_match('@[\w.+*-]+/[\w.+*-]+@', $header_value)) {
+                    Debug::log('Dropping unsupported Accept header: ' . $header_value, 1);
+                    continue;
+                }
+
+                $filtered_ranges = array_values(array_filter(
+                    array_map('trim', preg_grep('#^\s*text/markdown\b#i', explode(',', $header_value), PREG_GREP_INVERT)),
+                    function ($range) {
+                        return $range !== '';
+                    }
+                ));
+                $filtered_accept = !empty($filtered_ranges) ? implode(', ', $filtered_ranges) : 'text/html';
+
+                if (trim($header_value) !== $filtered_accept) {
+                    Debug::log('Adjusted Accept header "' . $header_value . '" to "' . $filtered_accept . '"', 1);
+                }
+
+                $input_headers[] = 'Accept: ' . $filtered_accept;
+                continue;
+            }
+
             $input_headers[] = str_replace(' ', '-', ucwords(str_replace('_', ' ', strtolower(substr($header_name, 5))))) . ': ' . $header_value;
         }
 

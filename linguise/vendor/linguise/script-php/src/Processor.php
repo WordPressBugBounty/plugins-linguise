@@ -29,7 +29,14 @@ class Processor {
         // @codeCoverageIgnoreStart
         register_shutdown_function(function() {
             Defer::getInstance()->finalize();
-            Database::getInstance()->close();
+
+            // A dropped connection must not surface as a fatal error after the
+            // response has already been sent to the visitor.
+            try {
+                Database::getInstance()->close();
+            } catch (\Throwable $error) {
+                Debug::saveShutdownError('db-close', $error);
+            }
         });
         // @codeCoverageIgnoreEnd
     }

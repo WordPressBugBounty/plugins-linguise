@@ -2,6 +2,7 @@
 
 namespace Linguise\Vendor\Linguise\Script\Core\Databases;
 
+use Linguise\Vendor\Linguise\Script\Core\Debug;
 use Linguise\Vendor\Linguise\Script\Core\Request;
 
 defined('LINGUISE_SCRIPT_TRANSLATION') or die();
@@ -41,6 +42,28 @@ class Mysql
      * @var array|object|null
      */
     protected $_config = null;
+
+    /**
+     * Number of attempts for a write that failed with a connection error
+     *
+     * @var int
+     */
+    const WRITE_ATTEMPTS = 3;
+
+    /**
+     * MySQL error codes meaning "the connection is gone, reconnecting may work"
+     *
+     * @var array
+     */
+    const CONNECTION_ERRORS = array(2006, 2013);
+
+    /**
+     * MySQL error codes that may succeed when the same query is run again on the
+     * same connection (deadlock found when trying to get lock)
+     *
+     * @var array
+     */
+    const RETRYABLE_ERRORS = array(1213);
 
     /**
      * Retrieve singleton instance
@@ -163,6 +186,87 @@ class Mysql
         }
     }
 
+    /**
+     * Run a write query, reconnecting on lost connections and retrying deadlocks.
+     *
+     * Handles both mysqli_report(MYSQLI_REPORT_OFF) (query() returning false,
+     * PHP 7.0-8.0 default) and MYSQLI_REPORT_STRICT (query() throwing
+     * mysqli_sql_exception, PHP 8.1+ default).
+     *
+     * @param string $query The query to execute
+     *
+     * @return mixed Query result, or false on unrecovered non-exception failure
+     *
+     * @throws \mysqli_sql_exception When a retryable exception exhausts attempts or an error is non-retryable
+     */
+    protected function writeWithRetry($query)
+    {
+        $attempt = 0;
+
+        while (true) {
+            $attempt++;
+
+            $this->reconnectIfNeeded();
+
+            $error_code = 0;
+            $error_message = '';
+            $caught = null;
+
+            try {
+                $result = $this->_database->query($query);
+                if ($result !== false) {
+                    return $result;
+                }
+
+                $error_code = (int)$this->_database->errno;
+                $error_message = (string)$this->_database->error;
+            } catch (\mysqli_sql_exception $error) {
+                $caught = $error;
+                $error_code = (int)$error->getCode();
+                $error_message = $error->getMessage();
+            }
+
+            $needs_reconnect = in_array($error_code, self::CONNECTION_ERRORS, true);
+            $is_retryable = $needs_reconnect || in_array($error_code, self::RETRYABLE_ERRORS, true);
+
+            if (!$is_retryable || $attempt >= self::WRITE_ATTEMPTS) {
+                if ($caught !== null) {
+                    throw $caught;
+                }
+
+                Debug::saveShutdownError(
+                    'mysql-write',
+                    new \RuntimeException(sprintf('Write failed with %d "%s", attempt %d/%d', $error_code, $error_message, $attempt, self::WRITE_ATTEMPTS), $error_code)
+                );
+
+                return false;
+            }
+
+            if (!$needs_reconnect) {
+                // Deadlock: give the competing transaction a brief window to release locks
+                usleep(50000 * $attempt);
+                continue;
+            }
+
+            // Drop the dead handle and open a fresh connection before retrying
+            $this->_ready = false;
+            $this->_database = null;
+
+            if ($this->_config === null || !$this->connect($this->_config)) {
+                if ($caught !== null) {
+                    throw $caught;
+                }
+
+                Debug::saveShutdownError(
+                    'mysql-write',
+                    new \RuntimeException(sprintf('Reconnect failed after %d "%s", attempt %d/%d', $error_code, $error_message, $attempt, self::WRITE_ATTEMPTS), $error_code)
+                );
+
+                return false;
+            }
+        }
+    }
+
     public function getInstallQuery($table_name)
     {
         // todo: number of url usage
@@ -222,11 +326,11 @@ class Mysql
         }
 
         $delete_query = 'DELETE FROM '.mysqli_real_escape_string($this->_database, $this->_database_table_urls).' WHERE language="'.$language.'" AND ('.implode(' OR ', $conflicts).')';
-        $this->_database->query($delete_query);
+        $this->writeWithRetry($delete_query);
 
         $query .= implode(',', $elements);
         $query .= ' ON DUPLICATE KEY UPDATE source=VALUES(source), translation=VALUES(translation), hash_source=VALUES(hash_source), hash_translation=VALUES(hash_translation)';
-        $this->_database->query($query);
+        $this->writeWithRetry($query);
     }
 
     public function removeUrls($urls)
@@ -238,7 +342,7 @@ class Mysql
             $elements[] = '"'.mysqli_real_escape_string($this->_database, md5($source)).'"';
         }
         $query .= '(' . implode(',', $elements) . ') AND language="'.mysqli_real_escape_string($this->_database, Request::getInstance()->getLanguage()).'"';
-        $this->_database->query($query);
+        $this->writeWithRetry($query);
     }
 
     public function retrieveWordpressOption($option_name) {
@@ -313,7 +417,7 @@ class Mysql
                   PRIMARY KEY (id),
                   UNIQUE INDEX (name)
                 );';
-        $this->_database->query($queries);
+        $this->writeWithRetry($queries);
     }
 
     public function retrieveOtherParam($param_name) {
@@ -340,7 +444,7 @@ class Mysql
     public function saveOtherParam($param_name, $param_value) {
         $serialized = mysqli_real_escape_string($this->_database, serialize($param_value));
         $query = 'INSERT INTO '.mysqli_real_escape_string($this->_database, $this->_dbprefix . 'linguise_meta') . ' (name, value) VALUES ("'.mysqli_real_escape_string($this->_database, $param_name).'", "' . $serialized . '") ON DUPLICATE KEY UPDATE value=VALUES(value)';
-        $this->_database->query($query);
+        $this->writeWithRetry($query);
     }
 
     public function close() {

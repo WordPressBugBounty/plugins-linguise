@@ -126,4 +126,56 @@ class Debug
         // Save the errors back
         file_put_contents($file, implode("\n", $contentArray));
     }
+
+    /**
+     * Store a shutdown/deferred-action failure next to errors.php.
+     *
+     * Plain file_put_contents() is used on purpose: at shutdown the database may
+     * already be gone, so this is the only sink that is guaranteed to work.
+     *
+     * @param string          $source Deferred action label, e.g. "cache-save"
+     * @param \Throwable      $error  The error that was caught
+     * @param string|null     $file   Override the target file (used by tests)
+     *
+     * @return void
+     */
+    public static function saveShutdownError($source, $error, $file = null)
+    {
+        if (defined('LINGUISE_SCRIPT_TESTING') && LINGUISE_SCRIPT_TESTING) {
+            // during testing, do not write to file
+            return;
+        }
+
+        if ($file === null) {
+            $file = dirname(__FILE__) . '/../shutdown_errors.php';
+        }
+
+        try {
+            if (file_exists($file) && filesize($file) > 1048576) {
+                // Rotate instead of growing forever on a broken installation
+                @rename($file, $file . '.1');
+            }
+
+            $is_new = !file_exists($file);
+            $request_uri = isset($_SERVER['REQUEST_URI']) ? (string)strtok($_SERVER['REQUEST_URI'], '?') : '';
+
+            $line = sprintf(
+                '[%s] [%s] %s (%s): %s in %s:%d | %s',
+                date('Y-m-d H:i:s'),
+                is_scalar($source) ? $source : gettype($source),
+                get_class($error),
+                $error->getCode(),
+                substr((string)$error->getMessage(), 0, 500),
+                $error->getFile(),
+                $error->getLine(),
+                substr($request_uri, 0, 300)
+            );
+            $line = str_replace(array("\r", "\n", '<?'), ' ', $line);
+
+            $payload = ($is_new ? "<?php die(); ?>\n" : '') . $line . PHP_EOL;
+            @file_put_contents($file, $payload, $is_new ? LOCK_EX : FILE_APPEND | LOCK_EX);
+        } catch (\Throwable $ignored) {
+            // Nothing left to report to: this runs after the response was sent
+        }
+    }
 }
