@@ -452,6 +452,43 @@ class Helper
     }
 
     /**
+     * Sanitize and deduplicate enabled languages, excluding the default language.
+     *
+     * @param array|object $languages        Raw language codes or objects with a `code` property.
+     * @param string       $default_language Site default language code.
+     *
+     * @return array
+     */
+    public static function filterEnabledLanguages($languages, $default_language)
+    {
+        $default_code = sanitize_key((string)$default_language);
+        $filtered = [];
+
+        if (empty($languages) || (!is_array($languages) && !is_object($languages))) {
+            return $filtered;
+        }
+
+        foreach ($languages as $language) {
+            if (is_object($language)) {
+                $raw_code = isset($language->code) ? $language->code : '';
+            } elseif (is_array($language)) {
+                $raw_code = isset($language['code']) ? $language['code'] : '';
+            } else {
+                $raw_code = $language;
+            }
+
+            $code = sanitize_key((string)$raw_code);
+            if ($code === '' || $code === $default_code || in_array($code, $filtered, true)) {
+                continue;
+            }
+
+            $filtered[] = $code;
+        }
+
+        return $filtered;
+    }
+
+    /**
      * Recommend a switcher dropdown mode for the number of selectable languages.
      *
      * @param string       $defaultLanguage  The site's default language.

@@ -733,6 +733,10 @@ jQuery(($) => {
         });
     }
 
+    globalConfig.enabled_languages = (globalConfig.enabled_languages || []).filter(
+        (lang) => lang && lang !== globalConfig.default_language,
+    );
+
     // Add stuff to languages
     globalConfig.enabled_languages.forEach((lang) => {
         // Get the language name from all_languages

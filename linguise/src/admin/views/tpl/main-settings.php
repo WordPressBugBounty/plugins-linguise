@@ -582,7 +582,7 @@ if (!\Linguise\WordPress\Helper::localeCompare($linguise_default_wp, $website_lo
                 <div class="mw-full w-full">
                     <select id="ms-translate-into" class="chosen-select chosen-sortable mt-2 w-full mw-full" name="linguise_options[enabled_languages][]" multiple data-placeholder="<?php echo esc_attr($translation_strings['translate_into']['placeholder']); ?>">
                     <?php foreach ($language_contents as $language_code => $language) : ?>
-                        <option data-code="<?php echo esc_attr($language_code); ?>" value="<?php echo esc_attr($language_code); ?>" <?php echo isset($options['enabled_languages']) ? (selected(in_array($language_code, $options['enabled_languages']), true, false)) : (''); ?>>
+                        <option data-code="<?php echo esc_attr($language_code); ?>" value="<?php echo esc_attr($language_code); ?>" <?php echo isset($options['enabled_languages']) ? (selected($language_code !== $options['default_language'] && in_array($language_code, $options['enabled_languages']), true, false)) : (''); ?>>
                             <?php echo esc_html($language->name); ?> (<?php echo esc_html($language_code); ?>)
                         </option>
                     <?php endforeach; ?>

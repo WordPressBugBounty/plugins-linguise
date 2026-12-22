@@ -306,9 +306,12 @@ function registerIframe() {
      * @param {LinguiseConfig} data 
      */
     function updateDataToLocalConfig(data) {
+        const allowedLanguages = Array.isArray(data.allowed_languages)
+            ? data.allowed_languages.filter((lang) => lang && lang !== data.language)
+            : [];
         globalConfig.default_language = data.language;
         globalConfig.current_language = data.language;
-        globalConfig.enabled_languages = data.allowed_languages;
+        globalConfig.enabled_languages = allowedLanguages;
         globalConfig.dynamic_translations.enabled = data.dynamicTl;
         globalConfig.dynamic_translations.public_key = data.public_key;
         globalConfig.token = data.token;
@@ -348,8 +351,11 @@ function registerIframe() {
 
         /** @type {HTMLSelectElement} */
         const msTranslateInto = document.querySelector('#ms-translate-into');
+        const allowedLanguages = Array.isArray(data.allowed_languages)
+            ? data.allowed_languages.filter((lang) => lang && lang !== data.language)
+            : [];
         msTranslateInto.querySelectorAll('option').forEach((option) => {
-            if (data.allowed_languages.includes(option.value)) {
+            if (allowedLanguages.includes(option.value)) {
                 option.selected = true;
             } else {
                 option.selected = false;

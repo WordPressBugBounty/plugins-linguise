@@ -65,13 +65,16 @@ add_action('wp_ajax_linguise_update_config_iframe', function () {
     $flag_display_type_customized = \Linguise\WordPress\Helper::isFlagDisplayTypeCustomized($options);
     $old_token = isset($options['token']) ? trim((string)$options['token']) : '';
     $options['token'] = trim((string)$data['token']);
-    $options['default_language'] = $data['language'];
-    $options['enabled_languages'] = $data['allowed_languages'];
+    $options['default_language'] = sanitize_key((string)$data['language']);
+    $options['enabled_languages'] = \Linguise\WordPress\Helper::filterEnabledLanguages(
+        $data['allowed_languages'],
+        $options['default_language']
+    );
     $options['flag_display_type_customized'] = $flag_display_type_customized;
     if ($options['flag_display_type_customized'] === 0) {
         $options['flag_display_type'] = \Linguise\WordPress\Helper::getRecommendedFlagDisplayType(
-            $data['language'],
-            $data['allowed_languages']
+            $options['default_language'],
+            $options['enabled_languages']
         );
     }
 

@@ -64,9 +64,10 @@ class Synchronization
      */
     public function convertparamsToWPOptions($params, $current = null)
     {
+        $default_language = sanitize_key((string)$params['language']);
         $options = [
-            'default_language' => $params['language'],
-            'enabled_languages' => $params['allowed_languages'],
+            'default_language' => $default_language,
+            'enabled_languages' => Helper::filterEnabledLanguages($params['allowed_languages'], $default_language),
             'dynamic_translations' => PublicKeyRepair::normalizeDynamicTranslations($current),
         ];
 

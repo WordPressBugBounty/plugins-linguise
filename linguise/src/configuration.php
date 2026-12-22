@@ -256,12 +256,8 @@ class LinguiseConfiguration
             $result = $this->verifyRemoteToken($token, $config_api_url, $api_web_errors);
             if ($result !== false) {
                 $default_language = sanitize_key($result->language);
-                $translation_languages = $result->languages;
-                if (!empty($translation_languages)) {
-                    foreach ($translation_languages as $translation_language) {
-                        $translate_languages[] = sanitize_key($translation_language->code);
-                    }
-                }
+                $translation_languages = isset($result->languages) ? $result->languages : [];
+                $translate_languages = Helper::filterEnabledLanguages($translation_languages, $default_language);
                 if (isset($result->public_key) && PublicKeyRepair::hasPublicKey($result->public_key)) {
                     $dynamic_translations['public_key'] = trim((string)$result->public_key);
                 }
@@ -272,9 +268,8 @@ class LinguiseConfiguration
                     $dynamic_translations['enabled'] = (int)$result->dynamic_translations->enabled;
                 }
             } else {
-                if (!empty($old_options['enabled_languages'])) {
-                    $translate_languages = $old_options['enabled_languages'];
-                }
+                // Rejected or unverified token must not be saved or treated as a registration.
+                return;
             }
         } else {
             if (!empty($_POST['enabled_languages_sortable'])) {
@@ -283,11 +278,7 @@ class LinguiseConfiguration
                 $lang_lists = (!empty($_POST['linguise_options']['enabled_languages'])) ? $_POST['linguise_options']['enabled_languages'] : array();
             }
 
-            if (!empty($lang_lists)) {
-                foreach ($lang_lists as $language) {
-                    $translate_languages[] = sanitize_key($language);
-                }
-            }
+            $translate_languages = Helper::filterEnabledLanguages($lang_lists, $default_language);
         }
 
         if (empty($dynamic_translations['public_key']) && $token !== '') {
