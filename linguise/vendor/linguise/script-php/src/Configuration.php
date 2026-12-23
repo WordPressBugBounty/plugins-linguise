@@ -30,6 +30,8 @@ class Configuration {
     private $cache_skip_content_hash = false;
     /** Newline- or comma-separated list of URLs/paths that must still verify origin content hash */
     private $cache_skip_content_hash_exclusions = '';
+    /** Maximum age (in seconds) of skip-content-hash cache entries; <= 0 falls back to 86400 */
+    private $cache_skip_content_hash_ttl = 86400;
     /** Enable search translations */
     private $search_translations = true;
 

@@ -34,6 +34,7 @@ This is the only file site owners should edit. It declares a class `\Linguise\Sc
 | `$cache_time_check` | `int` | `3600` | Cache entry TTL in seconds |
 | `$cache_skip_content_hash` | `bool` | `false` | Skip content hash verification so GET cache hits bypass `CurlRequest::makeRequest()` |
 | `$cache_skip_content_hash_exclusions` | `string` | `''` | Newline- or comma-separated list of URLs/paths (e.g. `/`, `/blog/*`) that still fetch from origin and verify content hash |
+| `$cache_skip_content_hash_ttl` | `int` | `86400` | Maximum age in seconds of skip-content-hash cache entries; non-positive values fall back to 86400 |
 | `$debug` | `int` | `0` | Debug verbosity (0 = off, 1–5 = increasing detail) |
 | `$debug_ip` | `string` | `''` | Restrict debug logging to this IP (empty = all IPs) |
 | `$compress_response` | `bool` | `false` | Re-compress translated responses with the origin's `Content-Encoding` (gzip/deflate/br/zstd) before sending |

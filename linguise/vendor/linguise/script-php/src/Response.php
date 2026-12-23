@@ -109,6 +109,16 @@ class Response {
     }
 
     /**
+     * Get the content type returned by the translation server
+     *
+     * @return string|null
+     */
+    public function getContentType()
+    {
+        return $this->content_type;
+    }
+
+    /**
      * Set the content encoding received from the origin (e.g. gzip, deflate, br).
      * When set, the response is re-compressed with this encoding before being sent.
      *

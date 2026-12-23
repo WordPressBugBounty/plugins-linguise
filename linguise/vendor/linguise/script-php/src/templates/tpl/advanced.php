@@ -35,6 +35,10 @@ $translation_strings = [
             'help' => __('One URL or path per line (or comma-separated) that should still fetch from origin and verify content changes even when skip content hash is enabled. Use / for homepage or /blog/* for prefixes.', 'linguise'),
             'placeholder' => __("/\n/cart\n/blog/*", 'linguise'),
         ],
+        'skip_content_hash_ttl' => [
+            'title' => __('Skip content hash cache lifetime', 'linguise'),
+            'help' => __('Maximum age in seconds of a cached page served without checking the origin when skip content hash is enabled. Older entries are refreshed from the origin.', 'linguise'),
+        ],
     ],
 
     'translation_extra' => __('Translation Settings', 'linguise'),
@@ -175,6 +179,13 @@ if (file_exists($errors_file)) {
                         </span>
                     </label>
                     <textarea id="opt-cache-skip-content-hash-exclusions" name="linguise_options[cache_skip_content_hash_exclusions]" placeholder="<?php echo esc_attr($translation_strings['cache']['skip_content_hash_exclusions']['placeholder']); ?>" class="linguise-input min-h-text rounder mt-1" style="width: 24rem;" rows="3" data-linguise-text="cache_skip_content_hash_exclusions"><?php echo esc_html($options['cache_skip_content_hash_exclusions'] ?? ''); ?></textarea>
+                    <label for="opt-cache-skip-content-hash-ttl" class="m-0 text-base text-neutral mt-3">
+                        <?php echo esc_html($translation_strings['cache']['skip_content_hash_ttl']['title']); ?>
+                        <span class="material-icons help-tooltip" data-tippy="<?php echo esc_attr($translation_strings['cache']['skip_content_hash_ttl']['help']); ?>">
+                            help_outline
+                        </span>
+                    </label>
+                    <input id="opt-cache-skip-content-hash-ttl" type="number" class="linguise-input rounder mt-1" name="linguise_options[cache_skip_content_hash_ttl]" value="<?php echo esc_attr((int)($options['cache_skip_content_hash_ttl'] ?? 86400)); ?>" min="1" max="2592000" step="1" style="width: 10rem;" data-linguise-int="cache_skip_content_hash_ttl" />
                 </div>
             </div>
         </div>

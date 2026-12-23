@@ -240,7 +240,10 @@ class Management
             $cache_params_always_included = isset($linguise_options['cache_params_always_included']) ? trim($linguise_options['cache_params_always_included']) : '';
             $cache_skip_content_hash = isset($linguise_options['cache_skip_content_hash']) && $linguise_options['cache_skip_content_hash'] === '1' ? 1 : 0;
             $cache_skip_content_hash_exclusions = isset($linguise_options['cache_skip_content_hash_exclusions']) ? trim($linguise_options['cache_skip_content_hash_exclusions']) : '';
-            $cache_skip_content_hash_exclusions = isset($linguise_options['cache_skip_content_hash_exclusions']) ? trim($linguise_options['cache_skip_content_hash_exclusions']) : '';
+            $cache_skip_content_hash_ttl = isset($linguise_options['cache_skip_content_hash_ttl']) ? (int)$linguise_options['cache_skip_content_hash_ttl'] : 86400;
+            if ($cache_skip_content_hash_ttl <= 0) {
+                $cache_skip_content_hash_ttl = 86400;
+            }
             $search_translation = isset($linguise_options['search_translation']) && $linguise_options['search_translation'] === '1' ? 1 : 0;
             $debug = isset($linguise_options['debug']) && $linguise_options['debug'] === '1' ? 1 : 0;
             $panel_border_radius = isset($linguise_options['panel_border_radius'])
@@ -255,7 +258,7 @@ class Management
                 'cache_params_always_included' => $cache_params_always_included,
                 'cache_skip_content_hash' => $cache_skip_content_hash,
                 'cache_skip_content_hash_exclusions' => $cache_skip_content_hash_exclusions,
-                'cache_skip_content_hash_exclusions' => $cache_skip_content_hash_exclusions,
+                'cache_skip_content_hash_ttl' => $cache_skip_content_hash_ttl,
                 'search_translations' => $search_translation,
                 'debug' => $debug,
                 'dynamic_translations' => $dynamic_translations,

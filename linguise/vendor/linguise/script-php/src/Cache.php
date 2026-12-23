@@ -7,7 +7,16 @@ defined('LINGUISE_SCRIPT_TRANSLATION') or die(); // @codeCoverageIgnore
 class Cache
 {
     const FILE_HEADER = '<?php die(); ?>';
-    const HEADER_LENGTH = 48; // 15-byte PHP guard + 32-char MD5 + "\n"
+    const HEADER_LENGTH = 48; // legacy v1: 15-byte PHP guard + 32-char MD5 + "\n"
+    const FORMAT_VERSION = 2;
+    const DEFAULT_CONTENT_TYPE = 'text/html; charset=UTF-8';
+    const DEFAULT_SKIP_CONTENT_HASH_TTL = 86400;
+
+    const CONTENT_TYPE_HTML = 1;
+    const CONTENT_TYPE_XML = 2;
+    const CONTENT_TYPE_RSS = 3;
+    const CONTENT_TYPE_XHTML = 4;
+    const CONTENT_TYPE_JSON = 5;
 
     /**
      * @var Cache|null
@@ -37,6 +46,16 @@ class Cache
      * @var null|string
      */
     private $_language = null;
+
+    /**
+     * @var int HTTP status stored with the cached entry
+     */
+    private $_status = 200;
+
+    /**
+     * @var string Content-Type stored with the cached entry
+     */
+    private $_content_type = 'text/html; charset=UTF-8';
 
     /**
      * @var string The action parameter to use in request
@@ -165,6 +184,200 @@ class Cache
     }
 
     /**
+     * Resolve the skip-mode cache TTL in seconds.
+     *
+     * Non-positive or empty values fall back to the default so skip mode entries
+     * never stay served indefinitely.
+     *
+     * @return int
+     */
+    protected function getSkipContentHashTtl()
+    {
+        $ttl = Configuration::getInstance()->get('cache_skip_content_hash_ttl');
+        if ($ttl === null || $ttl === '') {
+            return self::DEFAULT_SKIP_CONTENT_HASH_TTL;
+        }
+
+        $ttl = (int)$ttl;
+        if ($ttl <= 0) {
+            return self::DEFAULT_SKIP_CONTENT_HASH_TTL;
+        }
+
+        return $ttl;
+    }
+
+    /**
+     * Map a stored content type code to its canonical Content-Type header.
+     *
+     * @param int $code
+     * @return string|null
+     */
+    protected function contentTypeHeaderFromCode($code)
+    {
+        switch ($code) {
+            case self::CONTENT_TYPE_HTML:
+                return 'text/html; charset=UTF-8';
+            case self::CONTENT_TYPE_XML:
+                return 'application/xml';
+            case self::CONTENT_TYPE_RSS:
+                return 'application/rss+xml';
+            case self::CONTENT_TYPE_XHTML:
+                return 'application/xhtml+xml; charset=UTF-8';
+            case self::CONTENT_TYPE_JSON:
+                return 'application/json; charset=UTF-8';
+            default:
+                return null;
+        }
+    }
+
+    /**
+     * Validate and trim a raw Content-Type value.
+     *
+     * @param mixed $raw
+     * @return string|null
+     */
+    protected function sanitizeRawContentType($raw)
+    {
+        if (!is_string($raw)) {
+            return null;
+        }
+
+        $raw = trim($raw);
+        if ($raw === '' || strlen($raw) > 255 || preg_match('/[\x00-\x1F\x7F]/', $raw)) {
+            return null;
+        }
+
+        if (!preg_match('~^[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+(?:\s*;[^\r\n]*)?$~', $raw)) {
+            return null;
+        }
+
+        return $raw;
+    }
+
+    /**
+     * Convert a Content-Type header into its compact metadata representation.
+     *
+     * Known translatable types become an integer code; unknown types are kept
+     * as a sanitized string so custom hooks do not lose the original value.
+     *
+     * @param mixed $raw
+     * @return int|string|null
+     */
+    protected function normalizeContentType($raw)
+    {
+        $sanitized = $this->sanitizeRawContentType($raw);
+        if ($sanitized === null) {
+            return null;
+        }
+
+        $base = strtolower(trim(explode(';', $sanitized)[0]));
+        switch ($base) {
+            case 'text/html':
+                return self::CONTENT_TYPE_HTML;
+            case 'application/xml':
+            case 'text/xml':
+                return self::CONTENT_TYPE_XML;
+            case 'application/rss+xml':
+                return self::CONTENT_TYPE_RSS;
+            case 'application/xhtml+xml':
+                return self::CONTENT_TYPE_XHTML;
+            case 'application/json':
+                return self::CONTENT_TYPE_JSON;
+            default:
+                return $sanitized;
+        }
+    }
+
+    /**
+     * Decode the content type stored in a v2 metadata array.
+     *
+     * @param mixed $field
+     * @return string|null
+     */
+    protected function decodeContentTypeField($field)
+    {
+        if (is_int($field)) {
+            return $this->contentTypeHeaderFromCode($field);
+        }
+
+        if (is_string($field)) {
+            return $this->sanitizeRawContentType($field);
+        }
+
+        return null;
+    }
+
+    /**
+     * Guess the Content-Type from the response body when no header is available.
+     *
+     * @param string $content
+     * @return int|string
+     */
+    protected function sniffContentType($content)
+    {
+        if (!is_string($content) || $content === '') {
+            return self::CONTENT_TYPE_HTML;
+        }
+
+        $prefix = substr($content, 0, 1024);
+        if (substr($prefix, 0, 3) === "\xEF\xBB\xBF") {
+            $prefix = substr($prefix, 3);
+        }
+        $prefix = ltrim($prefix);
+        if ($prefix === '') {
+            return self::CONTENT_TYPE_HTML;
+        }
+
+        $lower = strtolower($prefix);
+        if (strpos($lower, '<!doctype html') === 0 || strpos($lower, '<html') === 0) {
+            return self::CONTENT_TYPE_HTML;
+        }
+
+        if (strpos($lower, '<?xml') === 0) {
+            return strpos($lower, '<rss') !== false ? self::CONTENT_TYPE_RSS : self::CONTENT_TYPE_XML;
+        }
+
+        if (strpos($lower, '<rss') === 0) {
+            return self::CONTENT_TYPE_RSS;
+        }
+
+        if (strpos($lower, '<urlset') === 0 || strpos($lower, '<sitemapindex') === 0 || strpos($lower, '<sitemap') === 0) {
+            return self::CONTENT_TYPE_XML;
+        }
+
+        $first = substr($prefix, 0, 1);
+        if ($first === '{' || $first === '[') {
+            return self::CONTENT_TYPE_JSON;
+        }
+
+        return self::CONTENT_TYPE_HTML;
+    }
+
+    /**
+     * Resolve the content type to store for the current response.
+     *
+     * @param Response $response
+     * @param string   $content
+     * @return int|string
+     */
+    protected function resolveContentTypeField($response, $content)
+    {
+        $normalized = $this->normalizeContentType($response->getHeader('Content-Type'));
+        if ($normalized !== null) {
+            return $normalized;
+        }
+
+        if (method_exists($response, 'getContentType')) {
+            $normalized = $this->normalizeContentType($response->getContentType());
+            if ($normalized !== null) {
+                return $normalized;
+            }
+        }
+
+        return $this->sniffContentType($content);
+    }
+
+    /**
      * Compute and store the MD5 hash of the current Response content.
      *
      * @return bool True if content was present and hashed, false otherwise
@@ -253,9 +466,16 @@ class Cache
         }
 
         $response->setContent($this->_content);
-        $response->setResponseCode(200, false);
+        if ($skip_content_hash) {
+            $response->setResponseCode($this->_status, false);
+        } else {
+            $response->setResponseCode(200, false);
+        }
         if (!$response->hasHeader('Content-Type')) {
-            $response->addHeader('Content-Type', 'text/html; charset=UTF-8');
+            $response->addHeader(
+                'Content-Type',
+                $skip_content_hash ? $this->_content_type : self::DEFAULT_CONTENT_TYPE
+            );
         }
 
         $response->end();
@@ -278,28 +498,108 @@ class Cache
 
         Debug::log('Loading cache with hash: ' . $this->_hash . ' and language: ' . $this->_language);
         $raw = file_get_contents($cache_file);
-        if ($raw === false || strlen($raw) < self::HEADER_LENGTH) {
+        if ($raw === false) {
             return false;
         }
 
-        if (substr($raw, 0, 15) !== self::FILE_HEADER || $raw[47] !== "\n") {
+        $guard_length = strlen(self::FILE_HEADER);
+        if (strlen($raw) < $guard_length + 2 || substr($raw, 0, $guard_length) !== self::FILE_HEADER) {
             return false;
         }
 
-        $stored_hash = substr($raw, 15, 32);
-        if (!preg_match('/^[0-9a-f]{32}$/', $stored_hash)) {
-            return false;
+        $content = '';
+        $status = 200;
+        $content_type = self::DEFAULT_CONTENT_TYPE;
+        $saved_at = null;
+        $stored_hash = '';
+
+        if ($raw[$guard_length] === '[') {
+            $newline = strpos($raw, "\n", $guard_length);
+            if ($newline === false) {
+                return false;
+            }
+
+            $meta_raw = substr($raw, $guard_length, $newline - $guard_length);
+            $meta = json_decode($meta_raw, true);
+            if (!is_array($meta) || array_keys($meta) !== range(0, 4)) {
+                return false;
+            }
+
+            if (!is_int($meta[0]) || $meta[0] !== self::FORMAT_VERSION) {
+                return false;
+            }
+
+            if (!is_string($meta[1]) || strlen($meta[1]) > 64) {
+                return false;
+            }
+            $stored_hash = $meta[1];
+            if ($stored_hash !== '' && !preg_match('/^[0-9a-f]{32}$/', $stored_hash)) {
+                return false;
+            }
+
+            if (!$skip_content_hash) {
+                if ($stored_hash === '' || !hash_equals($this->_content_hash, $stored_hash)) {
+                    return false;
+                }
+            }
+
+            if (!is_int($meta[2]) || $meta[2] < 100 || $meta[2] > 599) {
+                return false;
+            }
+            $status = $meta[2];
+            if ($skip_content_hash && $status !== 200) {
+                return false;
+            }
+
+            $decoded_content_type = $this->decodeContentTypeField($meta[3]);
+            if ($decoded_content_type === null) {
+                return false;
+            }
+            $content_type = $decoded_content_type;
+
+            if (!is_int($meta[4]) || $meta[4] <= 0) {
+                return false;
+            }
+            $saved_at = $meta[4];
+            if ($skip_content_hash && (time() - $saved_at) > $this->getSkipContentHashTtl()) {
+                return false;
+            }
+
+            $content = substr($raw, $newline + 1);
+        } else {
+            // Legacy v1 fixed header is accepted in normal mode only.
+            // Skip mode rejects it because it carries no status, content type or timestamp.
+            if ($skip_content_hash) {
+                return false;
+            }
+
+            if (strlen($raw) < self::HEADER_LENGTH || $raw[self::HEADER_LENGTH - 1] !== "\n") {
+                return false;
+            }
+
+            $stored_hash = substr($raw, $guard_length, 32);
+            if (!preg_match('/^[0-9a-f]{32}$/', $stored_hash)) {
+                return false;
+            }
+
+            if (!hash_equals($this->_content_hash, $stored_hash)) {
+                return false;
+            }
+
+            $content = substr($raw, self::HEADER_LENGTH);
         }
 
-        if (!$skip_content_hash && !hash_equals($this->_content_hash, $stored_hash)) {
+        if ($content === '') {
             return false;
         }
 
         // Update cache file modified time only on a valid cache hit
         touch($cache_file);
 
-        // Remove php head and content hash header
-        $this->_content = substr($raw, self::HEADER_LENGTH);
+        $this->_content = $content;
+        $this->_status = $status;
+        $this->_content_type = $content_type;
+        $this->_saved_at = $saved_at;
 
         return true;
     }
@@ -320,6 +620,31 @@ class Cache
             return false;
         }
 
+        $response_code = $response->getResponseCode();
+        $status = $response_code === null ? 200 : (int)$response_code;
+        if ($skip_content_hash && $status !== 200) {
+            Debug::log('Not saving skip-mode cache for response code: ' . $status);
+            return false;
+        }
+
+        $content_type_field = $this->resolveContentTypeField($response, $content);
+        if ($content_type_field === null) {
+            $content_type_field = self::CONTENT_TYPE_HTML;
+        }
+
+        $stored_hash = $skip_content_hash ? '' : $this->_content_hash;
+        $metadata = json_encode([
+            self::FORMAT_VERSION,
+            $stored_hash,
+            $status,
+            $content_type_field,
+            time(),
+        ], JSON_UNESCAPED_SLASHES);
+        if ($metadata === false) {
+            return false; // @codeCoverageIgnore
+        }
+        $metadata = str_replace(["\r", "\n"], '', $metadata);
+
         $cache_path = $this->getPath();
         $cache_file = $cache_path . $this->_language . '_' . $this->_hash . '.php';
 
@@ -330,10 +655,16 @@ class Cache
         // Run clear first
         $this->clear(true, 30); // aggresive 30s cache time check
 
-        $content_hash = $this->_content_hash ?: str_repeat('0', 32);
-        file_put_contents($cache_file, self::FILE_HEADER . $content_hash . "\n" . $content);
+        $payload = self::FILE_HEADER . $metadata . "\n" . $content;
+        $temporary_file = $cache_file . '.tmp' . (int)getmypid();
+        if (@file_put_contents($temporary_file, $payload) !== false) {
+            if (@rename($temporary_file, $cache_file)) {
+                return true;
+            }
+            @unlink($temporary_file);
+        }
 
-        return true;
+        return file_put_contents($cache_file, $payload) !== false;
     }
 
     /**

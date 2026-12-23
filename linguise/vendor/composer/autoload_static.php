@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInitbddb841b517557d9e086ee2364cd11ec
+class ComposerStaticInit8aa6152f512c5976d154f323ecd355ec
 {
     public static $files = array (
         'e69f7f6ee287b969198c3c9d6777bd38' => __DIR__ . '/..' . '/symfony/polyfill-intl-normalizer/bootstrap.php',
@@ -160,9 +160,9 @@ class ComposerStaticInitbddb841b517557d9e086ee2364cd11ec
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInitbddb841b517557d9e086ee2364cd11ec::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInitbddb841b517557d9e086ee2364cd11ec::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInitbddb841b517557d9e086ee2364cd11ec::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit8aa6152f512c5976d154f323ecd355ec::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit8aa6152f512c5976d154f323ecd355ec::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInit8aa6152f512c5976d154f323ecd355ec::$classMap;
 
         }, null, ClassLoader::class);
     }
